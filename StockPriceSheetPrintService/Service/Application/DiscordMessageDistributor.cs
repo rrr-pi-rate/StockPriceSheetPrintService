@@ -46,9 +46,7 @@ namespace StockPriceSheetPrintService.Service.Application
 				"btn_june" => new ModalBotResponse("Choose number", "june_modal", [
 					new BotModalField("New June share amount", "input_share_count", "June share amount...")
 				]),
-				"btn_nordnet_cash" => new ModalBotResponse("Update Nordnet cash", "nordnet_cash_modal", [
-					new BotModalField("New Nordnet cash amount", "input_cash_amount", "Nordnet cash amount...")
-				]),
+				"btn_nordnet_cash" => await HandleNordnetCashModalButton(),
 				"btn_nordnet_add" => new ModalBotResponse("Add Nordnet ticker", "nordnet_add_modal", [
 					new BotModalField("Ticker", "input_ticker", "Ticker symbol, e.g. 2B76.DE"),
 					new BotModalField("Amount", "input_amount", "Amount of shares, e.g. 218")
@@ -173,6 +171,23 @@ namespace StockPriceSheetPrintService.Service.Application
 				await jobRunner.RunJobAsync(ctx, CancellationToken.None, true);
 			}, ct);
 			return Task.FromResult<BotResponse>(new TextBotResponse("⚡ Portfolio job started – rapport ankommer om lidt via Discord"));
+		}
+
+		private async Task<BotResponse> HandleNordnetCashModalButton()
+		{
+			var placeholder = "Nordnet cash amount...";
+			try
+			{
+				var current = await _nordnetStore.GetNordnetCashAmountAsync();
+				placeholder = current.Amount.ToString("0.##", CultureInfo.InvariantCulture);
+			}
+			catch (NordnetStoreException)
+			{
+				// Fald tilbage til den generiske placeholder, så modalen stadig kan åbnes
+			}
+			return new ModalBotResponse("Update Nordnet cash", "nordnet_cash_modal", [
+				new BotModalField("New Nordnet cash amount", "input_cash_amount", placeholder)
+			]);
 		}
 
 		private async Task<BotResponse> HandleGetNordnetCash()
