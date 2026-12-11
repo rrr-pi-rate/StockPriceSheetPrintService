@@ -1,3 +1,4 @@
+using StockPriceSheetPrintService.Service.Exceptions;
 using StockPriceSheetPrintService.Service.Models;
 using StockPriceSheetPrintService.Service.Ports.Outbound;
 using System.Globalization;
@@ -100,17 +101,47 @@ namespace StockPriceSheetPrintService.Service.Application
 
 		public async Task<decimal> FindTotalJuneValueAsync(ClientContext ctx, CancellationToken ct)
 		{
-			decimal totalJuneValue = 0m;
+			FundNav? junePrice = null;
+			try
+			{
+				junePrice = await _htmlScraper.GetJuneNavAsync(_configuration["JuneUrl"] ?? string.Empty, ctx, ct);
+			}
+			catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+			{
+				_logger.LogError(ex, "[JUNE-NAV] Could not fetch June NAV");
+			}
 
-			var junePrice = await _htmlScraper.GetJuneNavAsync(_configuration["JuneUrl"] ?? string.Empty, ctx, ct);
 			if (junePrice != null)
 			{
 				_logger.LogInformation("Todays June price: {nav} pr. {date}", junePrice.Nav, junePrice.Date.ToString("dd/MM/yyyy"));
-				var holding = await _juneStore.GetJuneSharesAmountAsync();
-				totalJuneValue = junePrice.Nav * holding.Amount;
+				await TrySaveLastNavAsync(junePrice);
+			}
+			else
+			{
+				junePrice = await _juneStore.GetLastNavAsync();
+				if (junePrice == null)
+				{
+					_logger.LogError("[JUNE-NAV] Hentning fejlede, og der er ingen gemt NAV at falde tilbage på");
+					return 0m;
+				}
+
+				_logger.LogWarning("[JUNE-NAV] Hentning fejlede – bruger sidste kendte NAV {nav} pr. {date}", junePrice.Nav, junePrice.Date.ToString("dd/MM/yyyy"));
 			}
 
-			return totalJuneValue;
+			var holding = await _juneStore.GetJuneSharesAmountAsync();
+			return junePrice.Nav * holding.Amount;
+		}
+
+		private async Task TrySaveLastNavAsync(FundNav nav)
+		{
+			try
+			{
+				await _juneStore.SetLastNavAsync(nav);
+			}
+			catch (JuneStoreException ex)
+			{
+				_logger.LogWarning(ex, "[JUNE-NAV] Kunne ikke gemme seneste NAV til fallback");
+			}
 		}
 
 		private decimal ConvertCurrencyToDkk(decimal price, string? currency, string? exchange, Dictionary<string, decimal> rates)

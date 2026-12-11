@@ -20,10 +20,14 @@ namespace StockPriceSheetPrintService.UnitTests
 			FakeHtmlScraper HtmlScraper,
 			FakeMarketStackService MarketStackService,
 			FakeNordnetSymbolStore SymbolStore,
-			FakeYahooFinanceClinet YahooFinanceClient);
+			FakeYahooFinanceClinet YahooFinanceClient,
+			FakeJuneStore JuneStore,
+			TestLogger<PortfolioCalculator> Logger);
 
 		private static Fixture CreateCalculator(string symbol, int multiplier)
 		{
+			var juneStore = new FakeJuneStore();
+			var logger = new TestLogger<PortfolioCalculator>();
 			var configuration = new ConfigurationBuilder().Build();
 			var htmlScraper = new FakeHtmlScraper();
 			var marketStackService = new FakeMarketStackService();
@@ -35,15 +39,90 @@ namespace StockPriceSheetPrintService.UnitTests
 
 			var calculator = new PortfolioCalculator(
 				new FakeHttpClientFactory(HttpStatusCode.OK, EmptyNationalbankXml),
-				new TestLogger<PortfolioCalculator>(),
+				logger,
 				htmlScraper,
 				marketStackService,
 				configuration,
-				new FakeJuneStore(),
+				juneStore,
 				yahooFinanceClient,
 				symbolStore);
 
-			return new Fixture(calculator, htmlScraper, marketStackService, symbolStore, yahooFinanceClient);
+			return new Fixture(calculator, htmlScraper, marketStackService, symbolStore, yahooFinanceClient, juneStore, logger);
+		}
+
+		[Fact]
+		public async Task FindTotalJuneValueAsync_SavesNav_WhenScrapeSucceeds()
+		{
+			var fixture = CreateCalculator("TEST", multiplier: 1);
+			fixture.JuneStore.Holding = new FundHolding(10m, DateTime.UtcNow);
+			fixture.HtmlScraper.JuneNav = new FundNav { Nav = 150m, Date = new DateTime(2026, 12, 10) };
+
+			var value = await fixture.Calculator.FindTotalJuneValueAsync(Ctx, CancellationToken.None);
+
+			Assert.Equal(1500m, value);
+			Assert.Equal(150m, fixture.JuneStore.LastNav!.Nav);
+		}
+
+		[Fact]
+		public async Task FindTotalJuneValueAsync_StillReturnsValue_WhenSavingNavFails()
+		{
+			var fixture = CreateCalculator("TEST", multiplier: 1);
+			fixture.JuneStore.Holding = new FundHolding(10m, DateTime.UtcNow);
+			fixture.JuneStore.ThrowOnSetLastNav = true;
+			fixture.HtmlScraper.JuneNav = new FundNav { Nav = 150m, Date = new DateTime(2026, 12, 10) };
+
+			var value = await fixture.Calculator.FindTotalJuneValueAsync(Ctx, CancellationToken.None);
+
+			Assert.Equal(1500m, value);
+			Assert.Contains(fixture.Logger.Messages, m => m.Contains("Kunne ikke gemme seneste NAV"));
+		}
+
+		[Fact]
+		public async Task FindTotalJuneValueAsync_Rethrows_WhenCancelled()
+		{
+			var fixture = CreateCalculator("TEST", multiplier: 1);
+			fixture.HtmlScraper.JuneException = new OperationCanceledException();
+			using var cts = new CancellationTokenSource();
+			await cts.CancelAsync();
+
+			await Assert.ThrowsAsync<OperationCanceledException>(() => fixture.Calculator.FindTotalJuneValueAsync(Ctx, cts.Token));
+		}
+
+		[Fact]
+		public async Task FindTotalJuneValueAsync_UsesLastNav_AndWarns_WhenScrapeThrows()
+		{
+			var fixture = CreateCalculator("TEST", multiplier: 1);
+			fixture.JuneStore.Holding = new FundHolding(10m, DateTime.UtcNow);
+			fixture.JuneStore.LastNav = new FundNav { Nav = 140m, Date = new DateTime(2026, 12, 10) };
+			fixture.HtmlScraper.JuneException = new HttpRequestException("SSL handshake failed");
+
+			var value = await fixture.Calculator.FindTotalJuneValueAsync(Ctx, CancellationToken.None);
+
+			Assert.Equal(1400m, value);
+			Assert.Contains(fixture.Logger.Messages, m => m.Contains("sidste kendte NAV"));
+		}
+
+		[Fact]
+		public async Task FindTotalJuneValueAsync_UsesLastNav_WhenScrapeReturnsNull()
+		{
+			var fixture = CreateCalculator("TEST", multiplier: 1);
+			fixture.JuneStore.Holding = new FundHolding(10m, DateTime.UtcNow);
+			fixture.JuneStore.LastNav = new FundNav { Nav = 140m, Date = new DateTime(2026, 12, 10) };
+
+			var value = await fixture.Calculator.FindTotalJuneValueAsync(Ctx, CancellationToken.None);
+
+			Assert.Equal(1400m, value);
+		}
+
+		[Fact]
+		public async Task FindTotalJuneValueAsync_ReturnsZero_WhenScrapeFailsAndNoStoredNav()
+		{
+			var fixture = CreateCalculator("TEST", multiplier: 1);
+			fixture.HtmlScraper.JuneException = new HttpRequestException("SSL handshake failed");
+
+			var value = await fixture.Calculator.FindTotalJuneValueAsync(Ctx, CancellationToken.None);
+
+			Assert.Equal(0m, value);
 		}
 
 		[Fact]

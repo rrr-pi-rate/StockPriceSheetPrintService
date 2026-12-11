@@ -5,5 +5,7 @@ namespace StockPriceSheetPrintService.Outbound.Persistence.Entities
 		public int Id { get; set; }
 		public decimal Amount { get; set; }
 		public DateTime LastUpdated { get; set; }
+		public decimal? LastNav { get; set; }
+		public DateTime? LastNavDate { get; set; }
 	}
 }

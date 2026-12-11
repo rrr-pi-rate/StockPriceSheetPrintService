@@ -6,5 +6,7 @@ namespace StockPriceSheetPrintService.Service.Ports.Outbound
 	{
 		Task<FundHolding> GetJuneSharesAmountAsync();
 		Task SetJuneSharesAmountAsync(decimal amount);
+		Task<FundNav?> GetLastNavAsync();
+		Task SetLastNavAsync(FundNav nav);
 	}
 }

@@ -116,6 +116,12 @@ namespace StockPriceSheetPrintService.Migrations
                     b.Property<decimal>("Amount")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal?>("LastNav")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime?>("LastNavDate")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("LastUpdated")
                         .HasColumnType("timestamp with time zone");
 

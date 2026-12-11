@@ -6,7 +6,14 @@ namespace StockPriceSheetPrintService.UnitTests.TestDoubles
 {
 	public class FakeHtmlScraper : IHtmlScraper
 	{
-		public Task<FundNav?> GetJuneNavAsync(string url, ClientContext ctx, CancellationToken token) =>
-			throw new NotSupportedException("Not used by these tests");
+		public FundNav? JuneNav { get; set; }
+		public Exception? JuneException { get; set; }
+
+		public Task<FundNav?> GetJuneNavAsync(string url, ClientContext ctx, CancellationToken token)
+		{
+			if (JuneException != null)
+				throw JuneException;
+			return Task.FromResult(JuneNav);
+		}
 	}
 }
