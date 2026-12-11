@@ -1,15 +1,11 @@
 using System;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using StockPriceSheetPrintService.Outbound.Persistence;
 
 #nullable disable
 
 namespace StockPriceSheetPrintService.Migrations
 {
     /// <inheritdoc />
-    [DbContext(typeof(StockDbContext))]
-    [Migration("20261211060000_AddJuneLastNav")]
     public partial class AddJuneLastNav : Migration
     {
         /// <inheritdoc />
