@@ -26,6 +26,7 @@ namespace StockPriceSheetPrintService.Outbound.Persistence
 			modelBuilder.Entity<InflationIndexEntity>().HasKey(e => e.Month);
 			modelBuilder.Entity<SeenTransferEntity>().HasKey(e => e.BookingId);
 			modelBuilder.Entity<NordnetSymbolEntity>().HasKey(e => e.Ticker);
+			modelBuilder.Entity<JuneSharesEntity>().Property(e => e.LastNavDate).HasColumnType("date");
 			modelBuilder.Entity<SaxoPositionsEntity>().HasKey(e => e.Uic);
 			modelBuilder.Entity<SaxoPositionsEntity>()
 				.Property(e => e.Exchange)
