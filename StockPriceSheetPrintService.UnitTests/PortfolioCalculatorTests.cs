@@ -64,6 +64,31 @@ namespace StockPriceSheetPrintService.UnitTests
 		}
 
 		[Fact]
+		public async Task FindTotalJuneValueAsync_StillReturnsValue_WhenSavingNavFails()
+		{
+			var fixture = CreateCalculator("TEST", multiplier: 1);
+			fixture.JuneStore.Holding = new FundHolding(10m, DateTime.UtcNow);
+			fixture.JuneStore.ThrowOnSetLastNav = true;
+			fixture.HtmlScraper.JuneNav = new FundNav { Nav = 150m, Date = new DateTime(2026, 12, 10) };
+
+			var value = await fixture.Calculator.FindTotalJuneValueAsync(Ctx, CancellationToken.None);
+
+			Assert.Equal(1500m, value);
+			Assert.Contains(fixture.Logger.Messages, m => m.Contains("Kunne ikke gemme seneste NAV"));
+		}
+
+		[Fact]
+		public async Task FindTotalJuneValueAsync_Rethrows_WhenCancelled()
+		{
+			var fixture = CreateCalculator("TEST", multiplier: 1);
+			fixture.HtmlScraper.JuneException = new OperationCanceledException();
+			using var cts = new CancellationTokenSource();
+			await cts.CancelAsync();
+
+			await Assert.ThrowsAsync<OperationCanceledException>(() => fixture.Calculator.FindTotalJuneValueAsync(Ctx, cts.Token));
+		}
+
+		[Fact]
 		public async Task FindTotalJuneValueAsync_UsesLastNav_AndWarns_WhenScrapeThrows()
 		{
 			var fixture = CreateCalculator("TEST", multiplier: 1);
